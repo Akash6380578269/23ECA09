@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Tree DSA Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; overflow: hidden; }
+        .code-font { font-family: 'Fira Code', monospace; }
+        
+        .node circle { stroke-width: 3px; transition: fill 0.3s ease, stroke 0.3s ease, filter 0.3s ease; }
+        .node text { font-size: 15px; font-weight: bold; font-family: 'Fira Code', monospace; fill: #e2e8f0; pointer-events: none; text-anchor: middle; alignment-baseline: middle; }
+        .link { fill: none; stroke: #475569; stroke-width: 3px; transition: stroke 0.3s ease; }
+        
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.8); }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        
+        .code-line { padding: 4px 8px; border-left: 4px solid transparent; transition: all 0.3s ease; border-radius: 0 4px 4px 0;}
+        .code-line.active { background-color: rgba(59, 130, 246, 0.25); border-left-color: #3b82f6; box-shadow: inset 0 0 12px rgba(59,130,246,0.15); }
+        .keyword { color: #c678dd; }
+        .type { color: #e5c07b; }
+        .method { color: #61afef; }
+        .comment { color: #6b7280; font-style: italic; }
+        .string { color: #98c379; }
+        
+        .stack-frame { animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        .queue-item { background: #1e3a8a; border: 2px solid #3b82f6; padding: 4px 12px; border-radius: 6px; margin: 0 4px; font-weight: bold; animation: slideIn 0.2s ease-out; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5); }
+        
+        @keyframes slideIn { from { transform: translateY(15px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes popOut { 0% { transform: scale(0); opacity: 0; } 80% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+        
+        .console-text { color: #a7f3d0; animation: popOut 0.2s ease-out; display: inline-block; margin-right: 8px;}
+        
+        /* Layout fix */
+        .min-h-0 { min-height: 0; }
+        #code-container { scroll-behavior: smooth; }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <header class="bg-slate-900 border-b border-slate-700 p-3 flex flex-col gap-2 z-20 shrink-0 shadow-lg relative">
+        <div class="flex justify-between items-center w-full">
+            <div>
+                <h1 class="text-lg font-bold text-blue-400"><i class="fas fa-sitemap mr-2"></i>Ultimate Tree Masterclass</h1>
+                <div class="flex items-center space-x-3 mt-1 text-sm text-slate-400 flex-wrap gap-y-2">
+                    <span class="font-bold">Tree Input:</span>
+                    <input type="text" id="tree-input" value="5, 3, 7, 1, 4, 6, 8" class="bg-slate-800 border border-slate-600 text-white px-2 py-1 rounded w-60 font-mono text-xs focus:border-blue-500 outline-none">
+                    
+                    <button id="btn-magic-build" class="bg-purple-600 hover:bg-purple-500 text-white px-2 py-1 rounded transition font-bold shadow-lg shadow-purple-900/50 text-xs ml-1" title="Generate tree using AI">✨ Auto-Generate</button>
+
+                    <!-- Dynamic Inputs Container -->
+                    <div id="dynamic-inputs" class="flex gap-2">
+                        <!-- LCA Inputs -->
+                        <div id="target-lca-container" class="hidden flex items-center space-x-2 bg-slate-800 px-2 py-1 rounded border border-slate-600">
+                            <span class="font-bold text-pink-400">P:</span><input type="number" id="input-p" value="1" class="bg-transparent text-white w-8 font-mono text-xs focus:outline-none text-center font-bold">
+                            <span class="font-bold text-orange-400">Q:</span><input type="number" id="input-q" value="4" class="bg-transparent text-white w-8 font-mono text-xs focus:outline-none text-center font-bold">
+                        </div>
+                        <!-- Path Sum Input -->
+                        <div id="target-sum-container" class="hidden flex items-center space-x-2 bg-slate-800 px-2 py-1 rounded border border-slate-600">
+                            <span class="font-bold text-yellow-400">Target Sum:</span><input type="number" id="input-sum" value="12" class="bg-transparent text-white w-10 font-mono text-xs focus:outline-none text-center font-bold">
+                        </div>
+                        <!-- BST Operations Input -->
+                        <div id="bst-ops-container" class="hidden flex items-center space-x-2 bg-slate-800 px-2 py-1 rounded border border-slate-600">
+                            <input type="number" id="bst-val-input" value="40" class="bg-transparent text-white w-12 font-mono text-xs focus:outline-none text-center font-bold border-b border-slate-500">
+                            <button id="btn-bst-search" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 rounded text-[10px] font-bold transition">Search</button>
+                            <button id="btn-bst-insert" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 rounded text-[10px] font-bold transition">Insert</button>
+                            <button id="btn-bst-delete" class="px-2 py-0.5 bg-red-600 hover:bg-red-500 rounded text-[10px] font-bold transition">Delete</button>
+                        </div>
+                    </div>
+
+                    <button id="btn-load" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded transition font-bold shadow-lg shadow-blue-900/50 text-xs"><i class="fas fa-sync-alt mr-1"></i> Build Tree</button>
+                </div>
+            </div>
+            
+            <div class="flex flex-col items-end gap-2">
+                <!-- Top Modes Bar -->
+                <div class="flex gap-1.5 bg-slate-800 p-1 rounded-lg border border-slate-700 shadow-inner flex-wrap justify-end">
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="trav" class="hidden"><span class="px-2 py-1 rounded text-[11px] hover:bg-slate-700 peer-checked:bg-indigo-600 transition-colors font-semibold text-indigo-100">DFS (Pre/In/Post)</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="depth" class="hidden"><span class="px-2 py-1 rounded text-[11px] hover:bg-slate-700 peer-checked:bg-indigo-600 transition-colors font-semibold text-indigo-100">Max Depth</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="diam" class="hidden"><span class="px-2 py-1 rounded text-[11px] hover:bg-slate-700 peer-checked:bg-indigo-600 transition-colors font-semibold text-indigo-100">Diameter</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="bfs" class="hidden"><span class="px-2 py-1 rounded text-[11px] hover:bg-slate-700 peer-checked:bg-emerald-600 transition-colors font-semibold text-emerald-100">BFS (Level Order)</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="pathsum" class="hidden"><span class="px-2 py-1 rounded text-[11px] hover:bg-slate-700 peer-checked:bg-yellow-600 transition-colors font-semibold text-yellow-100">Path Sum</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="invert" class="hidden"><span class="px-2 py-1 rounded text-[11px] hover:bg-slate-700 peer-checked:bg-pink-600 transition-colors font-semibold text-pink-100">Invert Tree</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="lca" class="hidden"><span class="px-2 py-1 rounded text-[11px] hover:bg-slate-700 peer-checked:bg-orange-600 transition-colors font-semibold text-orange-100">LCA</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="bst" class="hidden"><span class="px-3 py-1 rounded text-[12px] hover:bg-slate-700 peer-checked:bg-teal-600 transition-colors font-bold text-teal-100 shadow-[0_0_8px_rgba(20,184,166,0.5)]"><i class="fas fa-check-circle mr-1"></i>Validate BST</span></label>
+                    <label class="cursor-pointer"><input type="radio" name="mode" value="bstops" class="hidden" checked><span class="px-3 py-1 rounded text-[12px] hover:bg-slate-700 peer-checked:bg-purple-600 transition-colors font-bold text-purple-100 shadow-[0_0_8px_rgba(147,51,234,0.5)]"><i class="fas fa-tools mr-1"></i>BST Operations</span></label>
+                </div>
+                
+                <div class="flex items-center space-x-2 bg-slate-800 p-1 rounded-lg border border-slate-700 shadow-inner">
+                    <button id="btn-reset" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-xs transition font-semibold"><i class="fas fa-redo"></i></button>
+                    <button id="btn-prev" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-xs transition font-semibold"><i class="fas fa-step-backward"></i></button>
+                    <button id="btn-play" class="px-4 py-1 bg-blue-600 hover:bg-blue-500 rounded font-bold text-xs transition w-20 shadow-lg shadow-blue-900/50"><i class="fas fa-play mr-1"></i> Auto</button>
+                    <button id="btn-next" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-xs transition font-semibold"><i class="fas fa-step-forward"></i></button>
+                    <div class="w-24 px-2 hidden md:block">
+                        <input type="range" id="progress-slider" min="0" max="100" value="0" class="w-full h-1.5 bg-slate-600 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden">
+        
+        <aside id="sidebar-container" class="w-[520px] bg-slate-800 border-r border-slate-700 flex flex-col shrink-0 z-10 shadow-[4px_0_15px_rgba(0,0,0,0.3)] min-h-0 relative">
+            
+            <!-- CODE BLOCK (Adjustable height) -->
+            <div id="code-panel-wrapper" class="bg-[#1e1e1e] flex flex-col shrink-0" style="height: 45%;">
+                <h2 class="p-2 px-3 text-[11px] uppercase tracking-wider text-slate-400 font-bold flex justify-between items-center shrink-0 bg-slate-900 border-b border-slate-700">
+                    <div class="flex items-center">
+                        <span><i class="fab fa-java mr-1 text-orange-400"></i> Code View</span>
+                        <button id="btn-ai-explain" class="ml-3 bg-purple-600/20 text-purple-300 hover:bg-purple-600/40 px-2 py-0.5 rounded text-[9px] uppercase font-bold border border-purple-500/50 transition-colors">✨ AI Explain</button>
+                    </div>
+                    <div id="sub-mode-selector" class="hidden flex gap-1 bg-slate-800 p-0.5 rounded border border-slate-700">
+                        <label class="cursor-pointer"><input type="radio" name="subMode" value="pre" class="hidden" checked><span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold peer-checked:bg-indigo-600 text-slate-400 peer-checked:text-white">Pre</span></label>
+                        <label class="cursor-pointer"><input type="radio" name="subMode" value="in" class="hidden"><span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold peer-checked:bg-indigo-600 text-slate-400 peer-checked:text-white">In</span></label>
+                        <label class="cursor-pointer"><input type="radio" name="subMode" value="post" class="hidden"><span class="px-2 py-0.5 rounded text-[10px] uppercase font-bold peer-checked:bg-indigo-600 text-slate-400 peer-checked:text-white">Post</span></label>
+                    </div>
+                </h2>
+                
+                <!-- Scrollable Code Container -->
+                <div id="code-container" class="overflow-y-auto p-2 flex-1 min-h-0 bg-[#1e1e1e] pb-6 relative">
+                    
+                    <!-- VALIDATE BST CODE -->
+                    <pre id="code-bst" class="code-font text-[13px] text-slate-300 leading-relaxed block"><code>
+<div class="code-line" id="bs-1"><span class="keyword">public boolean</span> <span class="method">isValidBST</span>(<span class="type">TreeNode</span> root) {</div>
+<div class="code-line" id="bs-2">    <span class="keyword">return</span> <span class="method">validate</span>(root, <span class="keyword">null</span>, <span class="keyword">null</span>);</div>
+<div class="code-line" id="bs-3">}</div>
+<div class="code-line" id="bs-4"></div>
+<div class="code-line" id="bs-5"><span class="keyword">private boolean</span> <span class="method">validate</span>(<span class="type">TreeNode</span> node, <span class="type">Integer</span> min, <span class="type">Integer</span> max) {</div>
+<div class="code-line" id="bs-6">    <span class="keyword">if</span> (node == <span class="keyword">null</span>) <span class="keyword">return true</span>;</div>
+<div class="code-line" id="bs-7">    </div>
+<div class="code-line" id="bs-8"><span class="comment">    // Check condition: min &lt; node.val &lt; max</span></div>
+<div class="code-line" id="bs-9">    <span class="keyword">if</span> ((min != <span class="keyword">null</span> && node.val &lt;= min) || </div>
+<div class="code-line" id="bs-10">        (max != <span class="keyword">null</span> && node.val &gt;= max)) {</div>
+<div class="code-line" id="bs-11">        <span class="keyword">return false</span>; <span class="comment">// Not a valid BST!</span></div>
+<div class="code-line" id="bs-12">    }</div>
+<div class="code-line" id="bs-13">    </div>
+<div class="code-line" id="bs-14"><span class="comment">    // Left child must be &lt; node.val. Right child must be &gt; node.val.</span></div>
+<div class="code-line" id="bs-15">    <span class="keyword">return</span> <span class="method">validate</span>(node.left, min, node.val) &&</div>
+<div class="code-line" id="bs-16">           <span class="method">validate</span>(node.right, node.val, max);</div>
+<div class="code-line" id="bs-17">}</div></code></pre>
+
+                    <!-- BST OPERATIONS CODE -->
+                    <pre id="code-bstops" class="code-font text-[13px] text-slate-300 leading-relaxed block"><code>
+<div class="code-line" id="do-1"><span class="keyword">public</span> <span class="type">TreeNode</span> <span class="method">deleteNode</span>(<span class="type">TreeNode</span> root, <span class="keyword">int</span> key) {</div>
+<div class="code-line" id="do-2">    <span class="keyword">if</span> (root == <span class="keyword">null</span>) <span class="keyword">return null</span>;</div>
+<div class="code-line" id="do-3">    <span class="keyword">if</span> (key &lt; root.val) root.left = <span class="method">deleteNode</span>(root.left, key);</div>
+<div class="code-line" id="do-4">    <span class="keyword">else if</span> (key &gt; root.val) root.right = <span class="method">deleteNode</span>(root.right, key);</div>
+<div class="code-line" id="do-5">    <span class="keyword">else</span> { <span class="comment">// Match found!</span></div>
+<div class="code-line" id="do-6">        <span class="comment">// Case 1 & 2: No child or One child</span></div>
+<div class="code-line" id="do-7">        <span class="keyword">if</span> (root.left == <span class="keyword">null</span>) <span class="keyword">return</span> root.right;</div>
+<div class="code-line" id="do-8">        <span class="keyword">if</span> (root.right == <span class="keyword">null</span>) <span class="keyword">return</span> root.left;</div>
+<div class="code-line" id="do-9">        </div>
+<div class="code-line" id="do-10">        <span class="comment">// Case 3: Two children (Find Inorder Successor)</span></div>
+<div class="code-line" id="do-11">        <span class="type">TreeNode</span> minNode = <span class="method">findMin</span>(root.right);</div>
+<div class="code-line" id="do-12">        root.val = minNode.val;</div>
+<div class="code-line" id="do-13">        root.right = <span class="method">deleteNode</span>(root.right, minNode.val);</div>
+<div class="code-line" id="do-14">    }</div>
+<div class="code-line" id="do-15">    <span class="keyword">return</span> root;</div>
+<div class="code-line" id="do-16">}</div></code></pre>
+
+                    <!-- TRAVERSALS -->
+                    <pre id="code-trav" class="code-font text-[13px] text-slate-300 leading-relaxed hidden"><code>
+<div class="code-line" id="tr-1"><span class="keyword">public void</span> <span class="method">dfs</span>(<span class="type">TreeNode</span> root) {</div>
+<div class="code-line" id="tr-2">    <span class="keyword">if</span> (root == <span class="keyword">null</span>) <span class="keyword">return</span>;</div>
+<div class="code-line" id="tr-pre"><span class="comment">    // Root processing (Preorder)</span>
+    System.out.print(root.val);</div>
+<div class="code-line" id="tr-4">    <span class="method">dfs</span>(root.left);</div>
+<div class="code-line" id="tr-in"><span class="comment">    // Root processing (Inorder)</span>
+    System.out.print(root.val);</div>
+<div class="code-line" id="tr-6">    <span class="method">dfs</span>(root.right);</div>
+<div class="code-line" id="tr-post"><span class="comment">    // Root processing (Postorder)</span>
+    System.out.print(root.val);</div>
+<div class="code-line" id="tr-8">}</div></code></pre>
+                    <!-- MAX DEPTH -->
+                    <pre id="code-depth" class="code-font text-[13px] text-slate-300 leading-relaxed hidden"><code>
+<div class="code-line" id="md-1"><span class="keyword">public int</span> <span class="method">maxDepth</span>(<span class="type">TreeNode</span> root) {</div>
+<div class="code-line" id="md-2">    <span class="keyword">if</span> (root == <span class="keyword">null</span>) <span class="keyword">return</span> 0;</div>
+<div class="code-line" id="md-4">    <span class="keyword">int</span> leftDepth = <span class="method">maxDepth</span>(root.left);</div>
+<div class="code-line" id="md-5">    <span class="keyword">int</span> rightDepth = <span class="method">maxDepth</span>(root.right);</div>
+<div class="code-line" id="md-7">    <span class="keyword">return</span> 1 + Math.max(leftDepth, rightDepth);</div>
+<div class="code-line" id="md-8">}</div></code></pre>
+                    <!-- DIAMETER -->
+                    <pre id="code-diam" class="code-font text-[13px] text-slate-300 leading-relaxed hidden"><code>
+<div class="code-line" id="di-g"><span class="keyword">int</span> maxDia = 0;</div>
+<div class="code-line" id="di-1"><span class="keyword">public int</span> <span class="method">diameter</span>(<span class="type">TreeNode</span> root) {</div>
+<div class="code-line" id="di-2">    <span class="keyword">if</span> (root == <span class="keyword">null</span>) <span class="keyword">return</span> 0;</div>
+<div class="code-line" id="di-4">    <span class="keyword">int</span> leftH = <span class="method">diameter</span>(root.left);</div>
+<div class="code-line" id="di-5">    <span class="keyword">int</span> rightH = <span class="method">diameter</span>(root.right);</div>
+<div class="code-line" id="di-7">    maxDia = Math.max(maxDia, leftH + rightH);</div>
+<div class="code-line" id="di-9">    <span class="keyword">return</span> 1 + Math.max(leftH, rightH);</div>
+<div class="code-line" id="di-10">}</div></code></pre>
+                    <!-- BFS -->
+                    <pre id="code-bfs" class="code-font text-[13px] text-slate-300 leading-relaxed hidden"><code>
+<div class="code-line" id="bf-1"><span class="keyword">public void</span> <span class="method">levelOrder</span>(<span class="type">TreeNode</span> root) {</div>
+<div class="code-line" id="bf-2">    <span class="keyword">if</span> (root == <span class="keyword">null</span>) <span class="keyword">return</span>;</div>
+<div class="code-line" id="bf-3">    <span class="type">Queue</span>&lt;<span class="type">TreeNode</span>&gt; q = <span class="keyword">new</span> <span class="type">LinkedList</span>&lt;&gt;();</div>
+<div class="code-line" id="bf-4">    q.offer(root);</div>
+<div class="code-line" id="bf-5">    <span class="keyword">while</span> (!q.isEmpty()) {</div>
+<div class="code-line" id="bf-6">        <span class="type">TreeNode</span> curr = q.poll();</div>
+<div class="code-line" id="bf-7">        System.out.print(curr.val + <span class="string">" "</span>);</div>
+<div class="code-line" id="bf-8">        <span class="keyword">if</span> (curr.left != <span class="keyword">null</span>) q.offer(curr.left);</div>
+<div class="code-line" id="bf-9">        <span class="keyword">if</span> (curr.right != <span class="keyword">null</span>) q.offer(curr.right);</div>
+<div class="code-line" id="bf-10">    }</div>
+<div class="code-line" id="bf-11">}</div></code></pre>
+                    <!-- PATH SUM -->
+                    <pre id="code-pathsum" class="code-font text-[13px] text-slate-300 leading-relaxed hidden"><code>
+<div class="code-line" id="ps-1"><span class="keyword">public boolean</span> <span class="method">hasPathSum</span>(<span class="type">TreeNode</span> root, <span class="keyword">int</span> targetSum) {</div>
+<div class="code-line" id="ps-2">    <span class="keyword">if</span> (root == <span class="keyword">null</span>) <span class="keyword">return false</span>;</div>
+<div class="code-line" id="ps-5">    <span class="keyword">if</span> (root.left == <span class="keyword">null</span> && root.right == <span class="keyword">null</span>) {</div>
+<div class="code-line" id="ps-6">        <span class="keyword">return</span> targetSum == root.val;</div>
+<div class="code-line" id="ps-7">    }</div>
+<div class="code-line" id="ps-10">    <span class="keyword">return</span> <span class="method">hasPathSum</span>(root.left, targetSum - root.val) ||</div>
+<div class="code-line" id="ps-11">           <span class="method">hasPathSum</span>(root.right, targetSum - root.val);</div>
+<div class="code-line" id="ps-12">}</div></code></pre>
+                    <!-- INVERT -->
+                    <pre id="code-invert" class="code-font text-[13px] text-slate-300 leading-relaxed hidden"><code>
+<div class="code-line" id="iv-1"><span class="keyword">public</span> <span class="type">TreeNode</span> <span class="method">invertTree</span>(<span class="type">TreeNode</span> root) {</div>
+<div class="code-line" id="iv-2">    <span class="keyword">if</span> (root == <span class="keyword">null</span>) <span class="keyword">return null</span>;</div>
+<div class="code-line" id="iv-4">    <span class="type">TreeNode</span> left = <span class="method">invertTree</span>(root.left);</div>
+<div class="code-line" id="iv-5">    <span class="type">TreeNode</span> right = <span class="method">invertTree</span>(root.right);</div>
+<div class="code-line" id="iv-8">    root.left = right;</div>
+<div class="code-line" id="iv-9">    root.right = left;</div>
+<div class="code-line" id="iv-11">    <span class="keyword">return</span> root;</div>
+<div class="code-line" id="iv-12">}</div></code></pre>
+                    <!-- LCA -->
+                    <pre id="code-lca" class="code-font text-[13px] text-slate-300 leading-relaxed hidden"><code>
+<div class="code-line" id="lc-1"><span class="keyword">public</span> <span class="type">TreeNode</span> <span class="method">LCA</span>(<span class="type">TreeNode</span> root, <span class="type">TreeNode</span> p, <span class="type">TreeNode</span> q) {</div>
+<div class="code-line" id="lc-3">    <span class="keyword">if</span> (root == <span class="keyword">null</span> || root.val == p.val || root.val == q.val)</div>
+<div class="code-line" id="lc-4">        <span class="keyword">return</span> root;</div>
+<div class="code-line" id="lc-7">    <span class="type">TreeNode</span> left = <span class="method">LCA</span>(root.left, p, q);</div>
+<div class="code-line" id="lc-8">    <span class="type">TreeNode</span> right = <span class="method">LCA</span>(root.right, p, q);</div>
+<div class="code-line" id="lc-11">    <span class="keyword">if</span> (left != <span class="keyword">null</span> && right != <span class="keyword">null</span>) <span class="keyword">return</span> root;</div>
+<div class="code-line" id="lc-14">    <span class="keyword">return</span> left != <span class="keyword">null</span> ? left : right;</div>
+<div class="code-line" id="lc-15">}</div></code></pre>
+                </div>
+            </div>
+
+            <!-- DRAGGABLE RESIZER -->
+            <div id="panel-resizer" class="h-2 bg-slate-900 border-y border-slate-700 hover:bg-blue-600 cursor-row-resize shrink-0 flex items-center justify-center transition-colors z-20 group shadow-md" title="Drag to resize panels">
+                <div class="w-12 h-0.5 bg-slate-500 group-hover:bg-white rounded-full"></div>
+            </div>
+
+            <!-- EXPLANATION BOX (Fixed Min Height) -->
+            <div class="p-4 border-b border-slate-700 bg-blue-900/20 min-h-[110px] shrink-0 flex items-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+                <p id="explanation-text" class="text-[14px] text-blue-100 leading-relaxed font-medium">Tree structure & variables explanation appears here...</p>
+            </div>
+
+            <!-- QUEUE PANEL (Only visible in BFS mode) -->
+            <div id="queue-panel" class="p-3 border-b border-slate-700 bg-slate-900 shadow-inner shrink-0 hidden">
+                <div class="text-[10px] text-slate-400 mb-1.5 font-mono uppercase tracking-widest font-bold">Queue &lt;TreeNode&gt;</div>
+                <div id="var-queue" class="code-font text-sm flex flex-wrap gap-y-1.5 items-center overflow-hidden min-h-[30px]"></div>
+            </div>
+            
+            <!-- GLOBAL OUTPUT PANEL -->
+            <div id="output-panel" class="p-3 border-b border-slate-700 bg-black shadow-inner shrink-0 hidden">
+                <div id="output-title" class="text-[10px] text-slate-500 mb-1 font-mono uppercase tracking-widest font-bold">Output</div>
+                <div id="var-output" class="code-font text-sm min-h-[20px] text-emerald-300 font-bold"></div>
+            </div>
+
+            <!-- CALL STACK (Takes remaining space) -->
+            <div id="stack-panel" class="p-3 flex-1 flex flex-col bg-slate-800/50 min-h-0">
+                <h2 class="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-2 shrink-0 border-b border-slate-700/50 pb-1.5"><i class="fas fa-layer-group mr-1 text-purple-400"></i> Call Stack Memory</h2>
+                
+                <!-- Scrollable inner container -->
+                <div id="call-stack" class="flex-1 overflow-y-auto flex flex-col-reverse gap-2 p-1 pr-2 min-h-0">
+                    <!-- Frames -->
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Visualization Panel -->
+        <section class="flex-1 bg-[#0b1120] relative flex flex-col items-center justify-center">
+            <div id="legend-box" class="absolute bottom-5 right-5 bg-slate-800/90 border border-slate-700 p-3 rounded-lg z-10 text-[11px] flex flex-col gap-2 backdrop-blur shadow-xl font-medium">
+                <!-- Filled dynamically by JS -->
+            </div>
+            
+            <div id="status-overlay" class="absolute top-6 text-xl font-bold px-5 py-2 rounded-full shadow-lg z-20 transition-all duration-300 transform scale-50 opacity-0 backdrop-blur">
+            </div>
+
+            <div id="tree-container" class="w-full h-full cursor-move"></div>
+        </section>
+
+    </main>
+
+    <!-- AI Modal -->
+    <div id="ai-modal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-slate-800 border border-purple-500/50 rounded-xl p-6 w-3/4 max-w-2xl shadow-[0_0_30px_rgba(147,51,234,0.3)] flex flex-col max-h-[80vh]">
+            <div class="flex justify-between items-center mb-4 border-b border-slate-700 pb-2">
+                <h2 class="text-xl font-bold text-purple-400"><i class="fas fa-magic mr-2"></i>✨ AI Tutor Explanation</h2>
+                <button id="close-ai-modal" class="text-slate-400 hover:text-white transition-colors"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div id="ai-modal-content" class="text-slate-300 text-sm overflow-y-auto leading-relaxed flex-1 code-font">
+                Loading...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. DATA & STATE ---
+        let treeData = null;
+        let steps = [];
+        let currentMode = 'bst'; 
+        let subMode = 'pre'; 
+        
+        function buildTree(str) {
+            const arr = str.split(',').map(s => s.trim().toLowerCase() === 'null' || s.trim() === '' ? null : parseInt(s.trim()));
+            if (!arr.length || arr[0] === null || isNaN(arr[0])) return null;
+            let root = { id: 1, val: arr[0], left: null, right: null };
+            let q = [root], i = 1, idC = 2;
+            while(q.length && i < arr.length) {
+                let curr = q.shift();
+                if(i < arr.length && arr[i] !== null && !isNaN(arr[i])) { curr.left = { id: idC++, val: arr[i], left: null, right: null }; q.push(curr.left); }
+                i++;
+                if(i < arr.length && arr[i] !== null && !isNaN(arr[i])) { curr.right = { id: idC++, val: arr[i], left: null, right: null }; q.push(curr.right); }
+                i++;
+            }
+            return root;
+        }
+
+        function cloneTree(node) {
+            if(!node) return null;
+            return { id: node.id, val: node.val, left: cloneTree(node.left), right: cloneTree(node.right) };
+        }
+
+        // --- 2. THE GENERATOR SWITCH ---
+        function generateSteps() {
+            steps = [];
+            if(!treeData) return;
+            if(currentMode === 'trav') generateTrav();
+            else if(currentMode === 'depth') generateDepth();
+            else if(currentMode === 'diam') generateDiam();
+            else if(currentMode === 'bfs') generateBfs();
+            else if(currentMode === 'pathsum') generatePathSum();
+            else if(currentMode === 'invert') generateInvert();
+            else if(currentMode === 'lca') generateLCA();
+            else if(currentMode === 'bst') generateBST();
+            else if(currentMode === 'bstops') { steps.push({msg: "Use the Search, Insert, or Delete buttons above to perform operations!"}); }
+        }
+
+        // --- ALGORITHM: BST OPERATIONS ---
+        
+        function getBstKey() { return parseInt(document.getElementById('bst-val-input').value); }
+
+        function simBSTSearch(key) {
+            steps = []; let stack = []; let processed = new Set();
+            function capture(line, activeId, tanglishMsg) {
+                steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)), treeState: cloneTree(treeData) });
+            }
+            function search(node, k) {
+                let id = node ? node.id : `null_${Math.random()}`;
+                let v = node ? node.val : 'null';
+                stack.push({ id, val: v, info: `search(${k})` });
+                capture('do-1', id, `🟢 <b>Search:</b> Looking for ${k} at Node ${v}.`);
+                if (!node) {
+                    capture('do-2', id, `🔴 <b>Base Case:</b> Hit null. Key ${k} is NOT in the tree!`);
+                    stack.pop(); return null;
+                }
+                if (node.val === k) {
+                    capture('do-5', id, `🎯 <b>Match Found!</b> Key ${k} matches Node ${v}.`);
+                    processed.add(node.id); stack.pop(); return node;
+                }
+                if (k < node.val) {
+                    capture('do-3', id, `👈 ${k} &lt; ${node.val}. Searching Left.`);
+                    let res = search(node.left, k); stack.pop(); return res;
+                } else {
+                    capture('do-4', id, `👉 ${k} &gt; ${node.val}. Searching Right.`);
+                    let res = search(node.right, k); stack.pop(); return res;
+                }
+            }
+            let found = search(treeData, key);
+            steps.push({ line: '', msg: `🎉 <b>Search Complete:</b> ${found ? 'Found!' : 'Not Found!'}`, active: null, proc: processed, stack: [], treeState: cloneTree(treeData), overlay: found ? "Found!" : "Not Found" });
+            currentIdx = 0; updateUI(0); toggleAuto();
+        }
+
+        function simBSTInsert(key) {
+            steps = []; let stack = []; let processed = new Set();
+            let workingTree = cloneTree(treeData);
+
+            function capture(line, activeId, tanglishMsg) {
+                steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)), treeState: cloneTree(workingTree) });
+            }
+            function insert(node, k) {
+                let id = node ? node.id : `null_${Math.random()}`;
+                let v = node ? node.val : 'null';
+                stack.push({ id, val: v, info: `insert(${k})` });
+                capture('do-1', id, `🟢 <b>Insert:</b> Inserting ${k} at Node ${v}.`);
+
+                if (!node) {
+                    let newNode = { id: 'n_' + Math.random().toString(36).substr(2,9), val: k, left: null, right: null };
+                    capture('do-2', id, `✨ <b>Found Spot:</b> Empty spot found! Creating new Node ${k}.`);
+                    stack.pop(); return newNode;
+                }
+                if (k < node.val) {
+                    capture('do-3', id, `👈 ${k} &lt; ${node.val}. Inserting Left.`);
+                    node.left = insert(node.left, k);
+                } else if (k > node.val) {
+                    capture('do-4', id, `👉 ${k} &gt; ${node.val}. Inserting Right.`);
+                    node.right = insert(node.right, k);
+                } else {
+                    capture('do-5', id, `⚠️ <b>Duplicate:</b> Key ${k} already exists. Skipping.`);
+                }
+                capture('do-15', id, `🔙 Returning updated Node ${node.val} to parent.`);
+                stack.pop(); return node;
+            }
+            
+            if(!workingTree) workingTree = { id: 'n_root', val: key, left: null, right: null };
+            else workingTree = insert(workingTree, key);
+            
+            treeData = workingTree; // Update global state
+            steps.push({ line: '', msg: `🎉 <b>Insert Complete!</b>`, active: null, proc: processed, stack: [], treeState: cloneTree(workingTree), overlay: "Inserted!" });
+            currentIdx = 0; updateUI(0); toggleAuto();
+        }
+
+        function simBSTDelete(key) {
+            steps = []; let stack = []; let processed = new Set();
+            let workingTree = cloneTree(treeData);
+
+            function capture(line, activeId, tanglishMsg) {
+                steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)), treeState: cloneTree(workingTree) });
+            }
+            
+            function del(node, k) {
+                let id = node ? node.id : `null_${Math.random()}`;
+                let v = node ? node.val : 'null';
+                stack.push({ id, val: v, info: `delete(${k})` });
+                capture('do-1', id, `🟢 <b>Delete:</b> Deleting ${k} starting at Node ${v}.`);
+
+                if (!node) {
+                    capture('do-2', id, `🔴 <b>Not Found:</b> Hit null. Key ${k} is not in tree.`);
+                    stack.pop(); return null;
+                }
+
+                if (k < node.val) {
+                    capture('do-3', id, `👈 ${k} &lt; ${node.val}. Going Left to delete.`);
+                    node.left = del(node.left, k);
+                } else if (k > node.val) {
+                    capture('do-4', id, `👉 ${k} &gt; ${node.val}. Going Right to delete.`);
+                    node.right = del(node.right, k);
+                } else {
+                    capture('do-5', id, `🎯 <b>Target Found:</b> Ready to delete Node ${v}.`);
+                    processed.add(node.id);
+
+                    if (node.left == null) {
+                        capture('do-7', id, `✂️ <b>Case 1/2:</b> No left child. Promoting right child (${node.right?node.right.val:'null'}) to take its place.`);
+                        stack.pop(); return node.right;
+                    } else if (node.right == null) {
+                        capture('do-8', id, `✂️ <b>Case 2:</b> No right child. Promoting left child (${node.left?node.left.val:'null'}) to take its place.`);
+                        stack.pop(); return node.left;
+                    }
+
+                    capture('do-10', id, `⚠️ <b>Case 3:</b> Node has 2 children! Finding Inorder Successor (smallest value in right subtree).`);
+                    let minNode = node.right;
+                    while (minNode.left != null) minNode = minNode.left;
+
+                    capture('do-11', id, `👑 <b>Successor Found:</b> Minimum value in right subtree is ${minNode.val}. Copying this value into current node.`);
+                    node.val = minNode.val; 
+
+                    capture('do-13', id, `🗑️ Now recursively deleting the duplicate Successor (${minNode.val}) from the right subtree.`);
+                    node.right = del(node.right, minNode.val);
+                }
+                capture('do-15', id, `🔙 Returning updated Node ${node.val}.`);
+                stack.pop(); return node;
+            }
+
+            if(workingTree) {
+                workingTree = del(workingTree, key);
+                treeData = workingTree; // Update global state
+                steps.push({ line: '', msg: `🎉 <b>Delete Complete!</b> Tree structure updated.`, active: null, proc: processed, stack: [], treeState: cloneTree(workingTree), overlay: "Deleted!" });
+                currentIdx = 0; updateUI(0); toggleAuto();
+            }
+        }
+
+        // --- ALGORITHM: VALIDATE BST ---
+        function generateBST() {
+            let stack = [];
+            let processed = new Set();
+            let badNodeId = null;
+            let isValid = true;
+
+            function capture(line, activeId, tanglishMsg) {
+                steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)), badNodeId });
+            }
+
+            function dfs(node, min, max) {
+                if(!isValid) return false;
+
+                let id = node ? node.id : `null_${Math.random()}`;
+                let v = node ? node.val : 'null';
+                let minStr = min === null ? '-∞' : min;
+                let maxStr = max === null ? '∞' : max;
+
+                let frame = { id, title: `validate(${v})`, info: `min: ${minStr} | max: ${maxStr}` };
+                stack.push(frame);
+
+                capture('bs-5', id, `🟢 <b>Call:</b> <span class="code-font text-blue-300">validate(node=${v}, min=${minStr}, max=${maxStr})</span>`);
+
+                if(!node) {
+                    capture('bs-6', id, `🔴 <b>Base Case:</b> Node null aagidchu, so range check thevai illa. Return true.`);
+                    stack.pop(); return true;
+                }
+
+                capture('bs-9', id, `🔍 <b>Range Check:</b> Node ${v} oda value intha bounds-kulla iruka nu check pandrom:<br> Condition: ${minStr} &lt; <b>${v}</b> &lt; ${maxStr}.`);
+                
+                if ((min !== null && node.val <= min) || (max !== null && node.val >= max)) {
+                    badNodeId = id;
+                    isValid = false;
+                    capture('bs-11', id, `❌ <b>Invalid BST!</b> Rule fail aagidchu. Node ${v} thappana edathula irukku. <br>Return false!`);
+                    stack.pop(); return false;
+                }
+
+                processed.add(id);
+                capture('bs-15', id, `✅ Node ${v} correct aana range-la thaan irukku. Ippo left child-a check pannuvom. <br><i>(Left-ku pogumbothu current val ${v} thaan pudhu Max!)</i>`);
+                let leftRes = dfs(node.left, min, node.val);
+                if(!leftRes) { stack.pop(); return false; }
+
+                capture('bs-16', id, `👉 Left side valid. Ippo right child-a check pannuvom. <br><i>(Right-ku pogumbothu current val ${v} thaan pudhu Min!)</i>`);
+                let rightRes = dfs(node.right, node.val, max);
+                if(!rightRes) { stack.pop(); return false; }
+
+                capture('bs-17', id, `🔙 Both subtrees valid. Return true.`);
+                stack.pop();
+                return true;
+            }
+
+            dfs(treeData, null, null);
+            let finalMsg = isValid ? "Tree is a Valid BST! ✅" : "Not a valid BST ❌";
+            steps.push({ line: '', msg: `🎉 <b>Complete!</b> <br>${finalMsg}`, active: null, proc: processed, stack: [], badNodeId, overlay: isValid ? "Valid BST!" : "Invalid BST" });
+        }
+
+        // --- ALGORITHM: TRAVERSALS ---
+        function generateTrav() {
+            let stack = [], out = [], processed = new Set();
+            function capture(line, activeId, tanglishMsg) { steps.push({ line, msg: tanglishMsg, active: activeId, globalVal: [...out].join(' '), proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)) }); }
+            function dfs(node) {
+                let id = node ? node.id : `null_${Math.random()}`, v = node ? node.val : 'null';
+                stack.push({ id, title: `dfs(${v})`, info: 'Running...' });
+                if(!node) { capture('tr-2', id, `🔴 <b>Null Check:</b> Return aaguthu.`); stack.pop(); return; }
+                capture('tr-1', id, `🟢 <b>Call:</b> dfs(${v}) start aaguthu.`);
+                if(subMode === 'pre') { out.push(v); processed.add(id); capture('tr-pre', id, `📝 <b>Preorder:</b> Print ${v}.`); }
+                capture('tr-4', id, `👈 <b>Left:</b> dfs(${v}.left) call pandrom.`); dfs(node.left);
+                if(subMode === 'in') { out.push(v); processed.add(id); capture('tr-in', id, `📝 <b>Inorder:</b> Print ${v}.`); }
+                capture('tr-6', id, `👉 <b>Right:</b> dfs(${v}.right) call pandrom.`); dfs(node.right);
+                if(subMode === 'post') { out.push(v); processed.add(id); capture('tr-post', id, `📝 <b>Postorder:</b> Print ${v}.`); }
+                capture('tr-8', id, `🔚 <b>Return:</b> Node ${v} mudinchathu.`); stack.pop();
+            }
+            dfs(treeData);
+            steps.push({ line: '', msg: `🎉 <b>Complete!</b> Output: [${out.join(', ')}]`, active: null, globalVal: out.join(' '), proc: processed, stack: [], overlay: "Done" });
+        }
+
+        // --- ALGORITHM: DEPTH ---
+        function generateDepth() {
+            let stack = [], processed = new Set(), returns = {};
+            function capture(line, activeId, tanglishMsg) { steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), ret: {...returns}, stack: JSON.parse(JSON.stringify(stack)) }); }
+            function dfs(node) {
+                let id = node ? node.id : `null_${Math.random()}`, v = node ? node.val : 'null', frame = { id, title: `maxDepth(${v})`, info: 'L: ? | R: ?', l:'?', r:'?' };
+                stack.push(frame);
+                capture('md-1', id, `🟢 <b>Call:</b> maxDepth(${v})`);
+                if(!node) { capture('md-2', id, `🔴 Return 0.`); stack.pop(); return 0; }
+                capture('md-4', id, `👈 <b>Left Search:</b>`); let leftD = dfs(node.left); frame.l = leftD; frame.info = `L: ${leftD} | R: ${frame.r}`; capture('md-4', id, `✅ Left = ${leftD}`);
+                capture('md-5', id, `👉 <b>Right Search:</b>`); let rightD = dfs(node.right); frame.r = rightD; frame.info = `L: ${leftD} | R: ${rightD}`; capture('md-5', id, `✅ Right = ${rightD}`);
+                let myD = 1 + Math.max(leftD, rightD); returns[id] = myD; processed.add(id);
+                capture('md-7', id, `🧮 <b>Return:</b> 1 + max(${leftD}, ${rightD}) = ${myD}.`); stack.pop(); return myD;
+            }
+            let finalD = dfs(treeData);
+            steps.push({ line: '', msg: `🎉 Max Depth is <b>${finalD}</b>`, active: null, proc: processed, ret: returns, stack: [], overlay: `Depth: ${finalD}` });
+        }
+
+        // --- ALGORITHM: DIAMETER ---
+        function generateDiam() {
+            let stack = [], processed = new Set(), returns = {}, maxD = 0;
+            function capture(line, activeId, tanglishMsg) { steps.push({ line, msg: tanglishMsg, active: activeId, globalVal: `maxDia = <span class="text-yellow-400">${maxD}</span>`, proc: new Set(processed), ret: {...returns}, stack: JSON.parse(JSON.stringify(stack)) }); }
+            function dfs(node) {
+                let id = node ? node.id : `null_${Math.random()}`, v = node ? node.val : 'null', frame = { id, title: `diam(${v})`, info: 'L: ? | R: ?', l:'?', r:'?' };
+                stack.push(frame);
+                capture('di-1', id, `🟢 <b>Call:</b> diameter(${v})`);
+                if(!node) { capture('di-2', id, `🔴 Return 0.`); stack.pop(); return 0; }
+                let leftH = dfs(node.left); frame.l = leftH; frame.info = `L: ${leftH} | R: ?`; capture('di-4', id, `✅ Left Height = ${leftH}`);
+                let rightH = dfs(node.right); frame.r = rightH; frame.info = `L: ${leftH} | R: ${rightH}`; capture('di-5', id, `✅ Right Height = ${rightH}`);
+                let currentDia = leftH + rightH; 
+                if (currentDia > maxD) { maxD = currentDia; capture('di-7', id, `🏆 <b>Update Max!</b> maxDia = ${maxD}.`); }
+                let myH = 1 + Math.max(leftH, rightH); returns[id] = myH; processed.add(id);
+                capture('di-9', id, `🔙 <b>Return Height:</b> ${myH}`); stack.pop(); return myH;
+            }
+            dfs(treeData);
+            steps.push({ line: '', msg: `🎉 Final Diameter: <b>${maxD}</b>`, active: null, globalVal: `maxDia = ${maxD}`, proc: processed, ret: returns, stack: [], overlay: `Diameter: ${maxD}` });
+        }
+
+        // --- ALGORITHM: BFS ---
+        function generateBfs() {
+            let q = [], out = [], processed = new Set();
+            function capture(line, activeId, tanglishMsg) { steps.push({ line, msg: tanglishMsg, active: activeId, globalVal: [...out].join(' '), proc: new Set(processed), queue: q.map(n => n.val) }); }
+            capture('bf-1', null, `🏁 <b>Start BFS:</b>`);
+            if(!treeData) return;
+            q.push(treeData); capture('bf-4', treeData.id, `📥 <b>Offer:</b> Root ${treeData.val} in queue.`);
+            while(q.length > 0) {
+                let curr = q.shift(); processed.add(curr.id); out.push(curr.val);
+                capture('bf-6', curr.id, `📤 <b>Poll & Print:</b> Node ${curr.val}.`);
+                if(curr.left) { q.push(curr.left); capture('bf-8', curr.left.id, `👈 Add Left: ${curr.left.val}`); }
+                if(curr.right) { q.push(curr.right); capture('bf-9', curr.right.id, `👉 Add Right: ${curr.right.val}`); }
+            }
+            steps.push({ line: 'bf-11', msg: `🎉 <b>BFS Complete!</b> [${out.join(', ')}]`, active: null, globalVal: out.join(' '), proc: processed, queue: [], overlay: "BFS Complete" });
+        }
+
+        // --- ALGORITHM: PATH SUM ---
+        function generatePathSum() {
+            let stack = [], processed = new Set(), found = false;
+            let initTarget = parseInt(document.getElementById('input-sum').value) || 0;
+            function capture(line, activeId, tanglishMsg) { steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)) }); }
+            function dfs(node, sum) {
+                if(found) return true;
+                let id = node ? node.id : `null_${Math.random()}`, v = node ? node.val : 'null';
+                let frame = { id, title: `hasPathSum(${v})`, info: `target: ${sum}` };
+                stack.push(frame);
+                capture('ps-1', id, `🟢 <b>Call:</b> Target is ${sum}`);
+                if(!node) { capture('ps-2', id, `🔴 Null node. Return false.`); stack.pop(); return false; }
+                processed.add(id);
+                if(!node.left && !node.right) {
+                    let isM = (sum === node.val); if(isM) found = true;
+                    capture('ps-6', id, `🍂 <b>Leaf Check:</b> ${sum} == ${node.val}? <b>${isM}</b>.`); stack.pop(); return isM;
+                }
+                let nSum = sum - node.val;
+                capture('ps-10', id, `➖ Subtract: target becomes ${nSum}. Searching Left.`);
+                if(dfs(node.left, nSum)) { stack.pop(); return true; }
+                capture('ps-11', id, `❌ Left Failed. Searching Right with target ${nSum}.`);
+                let rRes = dfs(node.right, nSum); stack.pop(); return rRes;
+            }
+            let ans = dfs(treeData, initTarget);
+            steps.push({ line: '', msg: `🎉 <b>Complete!</b> Answer: ${ans}`, active: null, proc: processed, stack: [], overlay: ans ? "Path Found!" : "No Path" });
+        }
+
+        // --- ALGORITHM: INVERT ---
+        function generateInvert() {
+            let stack = [], processed = new Set(), wt = cloneTree(treeData); 
+            function capture(line, activeId, tanglishMsg) { steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)), treeState: cloneTree(wt) }); }
+            function dfs(node) {
+                let id = node ? node.id : `null_${Math.random()}`, v = node ? node.val : 'null';
+                stack.push({ id, title: `invert(${v})`, info: 'Running...' });
+                capture('iv-1', id, `🟢 <b>Call:</b> invert(${v})`);
+                if(!node) { capture('iv-2', id, `🔴 Return null.`); stack.pop(); return null; }
+                capture('iv-4', id, `👈 Inverting Left.`); let lNode = dfs(node.left);
+                capture('iv-5', id, `👉 Inverting Right.`); let rNode = dfs(node.right);
+                capture('iv-8', id, `🔄 <b>Swapping:</b> Left & Right ah maathi vaikrom!`);
+                node.left = rNode; node.right = lNode; processed.add(id);
+                capture('iv-11', id, `🔙 Return inverted node.`); stack.pop(); return node;
+            }
+            dfs(wt);
+            steps.push({ line: '', msg: `🎉 <b>Tree Inverted!</b>`, active: null, proc: processed, stack: [], treeState: cloneTree(wt), overlay: "Inverted!" });
+        }
+
+        // --- ALGORITHM: LCA ---
+        function generateLCA() {
+            let stack = [], processed = new Set(), lcaNode = null;
+            let p = parseInt(document.getElementById('input-p').value), q = parseInt(document.getElementById('input-q').value);
+            function capture(line, activeId, tanglishMsg) { steps.push({ line, msg: tanglishMsg, active: activeId, proc: new Set(processed), stack: JSON.parse(JSON.stringify(stack)), lcaId: lcaNode?lcaNode.id:null, p, q }); }
+            function dfs(node) {
+                let id = node ? node.id : `null_${Math.random()}`, v = node ? node.val : 'null';
+                let frame = { id, title: `LCA(${v})`, info: `L:? | R:?` }; stack.push(frame);
+                capture('lc-1', id, `🟢 <b>Search:</b> LCA(${v})`);
+                if(!node) { capture('lc-3', id, `🔴 Base case. Return null.`); stack.pop(); return null; }
+                if(node.val === p || node.val === q) { capture('lc-3', id, `🎯 <b>Match:</b> Found ${node.val}! Return up.`); processed.add(id); stack.pop(); return node; }
+                capture('lc-7', id, `👈 Search Left.`); let lRes = dfs(node.left); frame.info = `L:${lRes?lRes.val:'null'} | R:?`;
+                capture('lc-8', id, `👉 Search Right.`); let rRes = dfs(node.right); frame.info = `L:${lRes?lRes.val:'null'} | R:${rRes?rRes.val:'null'}`;
+                processed.add(id);
+                capture('lc-11', id, `🧠 <b>Check Both:</b> Left:${lRes?lRes.val:'null'}, Right:${rRes?rRes.val:'null'}`);
+                if(lRes && rRes) { lcaNode = node; capture('lc-11', id, `👑 <b>LCA FOUND!</b> Rendu side um irukku. Returning Node ${v}.`); stack.pop(); return node; }
+                let ret = lRes ? lRes : rRes; capture('lc-14', id, `⬆️ <b>Pass Up:</b> Return ${ret?ret.val:'null'}.`); stack.pop(); return ret;
+            }
+            dfs(treeData);
+            steps.push({ line: '', msg: `🎉 <b>Complete!</b> LCA is ${lcaNode?lcaNode.val:'Not Found'}`, active: null, proc: processed, stack: [], lcaId: lcaNode?lcaNode.id:null, p, q, overlay: lcaNode?`LCA: ${lcaNode.val}`:"Done" });
+        }
+
+
+        // --- 3. D3 ENGINE ---
+        const container = document.getElementById('tree-container');
+        let width = container.clientWidth, height = container.clientHeight;
+        const svg = d3.select("#tree-container").append("svg").attr("width", "100%").attr("height", "100%");
+        const gGroup = svg.append("g");
+        const zoom = d3.zoom().on("zoom", e => gGroup.attr("transform", e.transform));
+        svg.call(zoom).on("wheel.zoom", null).on("mousedown.zoom", null).on("touchstart.zoom", null);
+
+        function renderTree(step) {
+            if(!treeData && !step.treeState) { gGroup.selectAll("*").remove(); return; }
+            let tData = step.treeState || treeData;
+            
+            const rootLayout = d3.hierarchy(tData, d => {
+                let children = [];
+                if(d.left) children.push(d.left);
+                if(d.right) children.push(d.right);
+                return children.length ? children : null;
+            });
+
+            const treeLayout = d3.tree().nodeSize([70, 75]); 
+            treeLayout(rootLayout);
+
+            const t = d3.transition().duration(400);
+
+            // LINKS
+            const linkData = rootLayout.links();
+            const links = gGroup.selectAll(".link").data(linkData, d => d.target.data.id);
+            links.enter().insert("path", "g").attr("class", "link")
+                .attr("d", d3.linkVertical().x(d => d.source.x).y(d => d.source.y)).merge(links)
+                .transition(t).attr("d", d3.linkVertical().x(d => d.x).y(d => d.y))
+                .attr("stroke", d => {
+                    if(currentMode === 'bst' && step.badNodeId === d.target.data.id) return "#ef4444";
+                    return d.target.data.id === step.active ? "#60a5fa" : "#334155";
+                })
+                .attr("stroke-width", d => d.target.data.id === step.active ? 4 : 3);
+            links.exit().transition(t).attr("opacity", 0).remove();
+
+            // NODES
+            const nodeData = rootLayout.descendants();
+            const nodes = gGroup.selectAll(".node").data(nodeData, d => d.data.id);
+            const nodesEnter = nodes.enter().append("g").attr("class", "node").attr("transform", d => `translate(${d.parent?d.parent.x:d.x},${d.parent?d.parent.y:d.y})`);
+            nodesEnter.append("circle").attr("r", 20).attr("id", d => `circle-${d.data.id}`);
+            nodesEnter.append("text").text(d => d.data.val);
+            nodesEnter.append("text").attr("class", "return-badge").attr("dx", 25).attr("dy", -15).text(""); 
+
+            const nodesMerge = nodes.merge(nodesEnter);
+            nodesMerge.transition(t).attr("transform", d => `translate(${d.x},${d.y})`);
+
+            // COLORS
+            nodesMerge.select("circle").transition(t)
+                .attr("fill", d => {
+                    if(currentMode === 'bst' && d.data.id === step.badNodeId) return "#7f1d1d"; 
+                    if(currentMode === 'lca') {
+                        if(d.data.id === step.lcaId) return "#d97706"; 
+                        if(d.data.val === step.p) return "#be185d"; 
+                        if(d.data.val === step.q) return "#c2410c"; 
+                    }
+                    if(step.proc && step.proc.has(d.data.id)) return "#064e3b"; 
+                    if(d.data.id === step.active) return "#1e3a8a"; 
+                    return "#1e293b"; 
+                })
+                .attr("stroke", d => {
+                    if(currentMode === 'bst' && d.data.id === step.badNodeId) return "#f87171";
+                    if(currentMode === 'lca') {
+                        if(d.data.id === step.lcaId) return "#fcd34d"; 
+                        if(d.data.val === step.p) return "#f472b6"; 
+                        if(d.data.val === step.q) return "#fb923c"; 
+                    }
+                    if(step.proc && step.proc.has(d.data.id)) return "#10b981"; 
+                    if(d.data.id === step.active) return "#60a5fa"; 
+                    return "#475569"; 
+                })
+                .attr("r", d => (d.data.id === step.active || (currentMode === 'lca' && (d.data.id === step.lcaId || d.data.val === step.p || d.data.val === step.q))) ? 24 : 20)
+                .style("filter", d => {
+                    if(currentMode === 'bst' && d.data.id === step.badNodeId) return "drop-shadow(0 0 10px rgba(248,113,113,0.8))";
+                    if(currentMode === 'lca' && d.data.id === step.lcaId) return "drop-shadow(0 0 12px rgba(251,191,36,0.9))";
+                    if(d.data.id === step.active) return "drop-shadow(0 0 8px rgba(96,165,250,0.8))";
+                    return "none";
+                });
+
+            // BADGES
+            if(step.ret) nodesMerge.select(".return-badge").text(d => step.ret[d.data.id] !== undefined ? `^${step.ret[d.data.id]}` : "");
+            else nodesMerge.select(".return-badge").text("");
+
+            nodes.exit().transition(t).attr("transform", d => `translate(${d.x},${d.y}) scale(0)`).remove();
+
+            // CAMERA
+            if(step.active && !String(step.active).includes('null')) {
+                const actNode = nodeData.find(n => n.data.id === step.active);
+                if(actNode) {
+                    const tx = width/2 - actNode.x * 1.1;
+                    const ty = 80 - actNode.y * 1.1 + 80; 
+                    svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(1.1));
+                }
+            } else {
+                svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity.translate(width/2, 80).scale(1.1));
+            }
+        }
+
+
+        // --- 4. UI UPDATER ---
+        let currentIdx = 0, playInterval = null;
+        const domStack = document.getElementById('call-stack'), domMsg = document.getElementById('explanation-text'), domStatus = document.getElementById('status-overlay');
+        const domSlider = document.getElementById('progress-slider');
+
+        function updateLegend() {
+            let legend = document.getElementById('legend-box');
+            let html = `<div class="flex items-center"><div class="w-3 h-3 rounded-full bg-blue-600 border-2 border-blue-400 mr-2"></div> Active Line Node</div>`;
+            if (currentMode === 'lca') {
+                html += `<div class="flex items-center"><div class="w-3 h-3 rounded-full bg-pink-600 border-2 border-pink-400 mr-2"></div> Node P</div>
+                         <div class="flex items-center"><div class="w-3 h-3 rounded-full bg-orange-600 border-2 border-orange-400 mr-2"></div> Node Q</div>
+                         <div class="flex items-center"><div class="w-3 h-3 rounded-full bg-yellow-500 border-2 border-yellow-300 mr-2"></div> LCA</div>`;
+            } else if (currentMode === 'bst' || currentMode === 'bstops') {
+                html += `<div class="flex items-center"><div class="w-3 h-3 rounded-full bg-emerald-700 border-2 border-emerald-400 mr-2"></div> Valid Range</div>
+                         <div class="flex items-center"><div class="w-3 h-3 rounded-full bg-red-800 border-2 border-red-500 mr-2 shadow-[0_0_10px_#f87171]"></div> Invalid Node</div>`;
+            } else {
+                html += `<div class="flex items-center"><div class="w-3 h-3 rounded-full bg-emerald-700 border-2 border-emerald-400 mr-2"></div> Processed</div>`;
+            }
+            legend.innerHTML = html;
+        }
+
+        function updateUI(idx) {
+            if(!steps[idx]) return;
+            const step = steps[idx];
+            domSlider.max = steps.length > 0 ? steps.length - 1 : 0;
+            domSlider.value = idx;
+            domMsg.innerHTML = step.msg;
+
+            // Highlight Code & AUTO-SCROLL
+            document.querySelectorAll('.code-line').forEach(el => el.classList.remove('active'));
+            if(step.line) {
+                let targetLine = step.line;
+                if(currentMode === 'trav' && targetLine.startsWith('tr-')) {
+                   document.getElementById('tr-pre').classList.add('hidden');
+                   document.getElementById('tr-in').classList.add('hidden');
+                   document.getElementById('tr-post').classList.add('hidden');
+                   document.getElementById(`tr-${subMode}`).classList.remove('hidden');
+                   if (targetLine === `tr-${subMode}`) targetLine = `tr-${subMode}`;
+                }
+                const lineEl = document.getElementById(targetLine);
+                if(lineEl) {
+                    lineEl.classList.add('active');
+                    lineEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+
+            // Stack 
+            if(currentMode !== 'bfs') {
+                document.getElementById('stack-panel').classList.remove('hidden');
+                document.getElementById('queue-panel').classList.add('hidden');
+                domStack.innerHTML = '';
+                [...(step.stack || [])].reverse().forEach((f, i) => {
+                    const isTop = i === 0;
+                    const isNull = f.title && f.title.includes('null');
+                    let bg = isTop ? (isNull ? 'bg-red-900/40 border-red-500' : 'bg-blue-900/60 border-blue-400') : 'bg-slate-700/30 border-slate-600 opacity-60';
+                    domStack.innerHTML += `
+                        <div class="p-1.5 border rounded ${bg} flex flex-col text-[11px] font-mono stack-frame">
+                            <div class="font-bold ${isTop ? 'text-white' : 'text-slate-400'} border-b border-slate-500/30 pb-0.5">${f.title}</div>
+                            <div class="text-indigo-200 mt-1 text-[10px]">${f.info || ''}</div>
+                        </div>`;
+                });
+                if(!step.stack || !step.stack.length) domStack.innerHTML = '<div class="text-center text-slate-600 italic text-[10px] mt-2">Stack Empty.</div>';
+            } else {
+                document.getElementById('stack-panel').classList.add('hidden');
+                document.getElementById('queue-panel').classList.remove('hidden');
+                const domQueue = document.getElementById('var-queue');
+                if(step.queue && step.queue.length > 0) {
+                    domQueue.innerHTML = step.queue.map(v => `<span class="queue-item">${v}</span>`).join('<i class="fas fa-arrow-left text-slate-600 text-[10px] my-auto"></i>');
+                } else domQueue.innerHTML = '<span class="text-slate-600 italic text-[12px]">Queue Empty.</span>';
+            }
+
+            // Output Panel
+            if(['trav', 'diam', 'bfs'].includes(currentMode)) {
+                document.getElementById('output-panel').classList.remove('hidden');
+                document.getElementById('var-output').innerHTML = step.globalVal || '<span class="text-slate-600 italic">...</span>';
+            } else document.getElementById('output-panel').classList.add('hidden');
+
+            renderTree(step);
+            updateLegend();
+
+            if(step.overlay) {
+                domStatus.innerText = step.overlay;
+                if(step.overlay.includes("Invalid") || step.overlay.includes("No Path") || step.overlay.includes("Not Found")) domStatus.classList.replace('bg-emerald-900/90', 'bg-red-900/90');
+                else domStatus.classList.replace('bg-red-900/90', 'bg-emerald-900/90');
+                
+                domStatus.classList.replace('scale-50', 'scale-100');
+                domStatus.classList.replace('opacity-0', 'opacity-100');
+                setTimeout(() => {
+                    domStatus.classList.replace('scale-100', 'scale-50');
+                    domStatus.classList.replace('opacity-100', 'opacity-0');
+                }, 1500);
+            }
+        }
+
+        // --- 5. CONTROLS ---
+        function switchMode(e) {
+            currentMode = e.target.value;
+            
+            // UI Toggle Logics
+            ['code-trav', 'code-depth', 'code-diam', 'code-bfs', 'code-pathsum', 'code-invert', 'code-lca', 'code-bst', 'code-bstops'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            document.getElementById(`code-${currentMode}`).classList.remove('hidden');
+            
+            document.getElementById('sub-mode-selector').classList.toggle('hidden', currentMode !== 'trav');
+            document.getElementById('target-lca-container').classList.toggle('hidden', currentMode !== 'lca');
+            document.getElementById('target-sum-container').classList.toggle('hidden', currentMode !== 'pathsum');
+            document.getElementById('bst-ops-container').classList.toggle('hidden', currentMode !== 'bstops');
+            
+            // Smart defaults for Tree Input so demo works perfectly out-of-box
+            const ti = document.getElementById('tree-input');
+            if(currentMode === 'bst' || currentMode === 'bstops') ti.value = "50, 30, 70, 20, 40, 60, 80"; 
+            else if(currentMode === 'lca') ti.value = "3, 5, 1, 6, 2, 0, 8, null, null, 7, 4"; 
+            else if(currentMode === 'pathsum') ti.value = "5, 4, 8, 11, null, 13, 4"; 
+            else if(currentMode === 'invert') ti.value = "4, 2, 7, 1, 3, 6, 9"; 
+            
+            initEngine();
+        }
+
+        document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener('change', switchMode));
+        document.querySelectorAll('input[name="subMode"]').forEach(r => { r.addEventListener('change', e => { subMode = e.target.value; initEngine(); }); });
+        document.getElementById('btn-load').addEventListener('click', initEngine);
+        
+        // BST Ops Event Listeners
+        document.getElementById('btn-bst-search').addEventListener('click', () => { pauseAuto(); simBSTSearch(getBstKey()); });
+        document.getElementById('btn-bst-insert').addEventListener('click', () => { pauseAuto(); simBSTInsert(getBstKey()); });
+        document.getElementById('btn-bst-delete').addEventListener('click', () => { pauseAuto(); simBSTDelete(getBstKey()); });
+
+        function initEngine() {
+            pauseAuto();
+            treeData = buildTree(document.getElementById('tree-input').value);
+            generateSteps();
+            currentIdx = 0;
+            updateUI(0);
+        }
+
+        function toggleAuto() {
+            const btn = document.getElementById('btn-play');
+            if(playInterval) { pauseAuto(); } 
+            else {
+                btn.innerHTML = '<i class="fas fa-pause mr-1"></i> Pause';
+                btn.classList.replace('bg-blue-600', 'bg-orange-500');
+                if(currentIdx >= steps.length - 1) currentIdx = 0;
+                let speed = currentMode === 'invert' ? 1800 : 1500;
+                playInterval = setInterval(() => { if(currentIdx < steps.length-1) updateUI(++currentIdx); else pauseAuto(); }, speed); 
+            }
+        }
+        function pauseAuto() {
+            clearInterval(playInterval); playInterval = null;
+            const btn = document.getElementById('btn-play');
+            btn.innerHTML = '<i class="fas fa-play mr-1"></i> Auto';
+            btn.classList.replace('bg-orange-500', 'bg-blue-600');
+        }
+
+        document.getElementById('btn-next').addEventListener('click', () => { pauseAuto(); if(currentIdx < steps.length-1) updateUI(++currentIdx); });
+        document.getElementById('btn-prev').addEventListener('click', () => { pauseAuto(); if(currentIdx > 0) updateUI(--currentIdx); });
+        document.getElementById('btn-play').addEventListener('click', toggleAuto);
+        document.getElementById('btn-reset').addEventListener('click', initEngine);
+        domSlider.addEventListener('input', (e) => { pauseAuto(); currentIdx = parseInt(e.target.value); updateUI(currentIdx); });
+
+        // --- 6. GEMINI AI INTEGRATION ---
+        const apiKey = ""; 
+        
+        async function fetchGemini(prompt, systemPrompt = "") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+            
+            const delay = ms => new Promise(res => setTimeout(res, ms));
+            const delays = [1000, 2000, 4000, 8000, 16000]; 
+            
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    const data = await response.json();
+                    return data.candidates?.[0]?.content?.parts?.[0]?.text || "No response generated.";
+                } catch (e) {
+                    if (i === 4) return "Error generating AI response after multiple retries.";
+                    await delay(delays[i]);
+                }
+            }
+        }
+
+        document.getElementById('btn-magic-build').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-magic-build');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            
+            const userPrompt = prompt("Enna mathiri tree venum? (e.g., 'A random BST with 7 nodes' or 'A tree with only right children')", "A valid BST with 5 nodes");
+            if (!userPrompt) {
+                btn.innerHTML = originalText;
+                return;
+            }
+
+            const sysPrompt = "You are an expert algorithm visualizer. The user will ask for a tree description. You must reply ONLY with a comma-separated level-order traversal array of the tree (e.g., '1,2,3,null,4'). Do not use markdown, backticks, or extra words. Just the raw comma separated string.";
+            
+            const aiResponse = await fetchGemini(userPrompt, sysPrompt);
+            if(!aiResponse.includes('Error')) {
+                document.getElementById('tree-input').value = aiResponse.trim();
+                initEngine();
+            } else {
+                alert("AI Error: " + aiResponse);
+            }
+            btn.innerHTML = originalText;
+        });
+
+        document.getElementById('btn-ai-explain').addEventListener('click', async () => {
+            const modal = document.getElementById('ai-modal');
+            const content = document.getElementById('ai-modal-content');
+            modal.classList.remove('hidden');
+            content.innerHTML = '<div class="flex items-center justify-center h-32"><i class="fas fa-spinner fa-spin text-purple-500 text-3xl"></i><span class="ml-3 text-purple-400">Gemini AI is analyzing the code...</span></div>';
+            
+            const codeText = document.getElementById(`code-${currentMode}`).innerText;
+            const modeNames = {
+                'trav': 'DFS Traversals (Pre/In/Post)',
+                'depth': 'Maximum Depth of Binary Tree',
+                'diam': 'Diameter of Binary Tree',
+                'bfs': 'Level Order Traversal (BFS)',
+                'pathsum': 'Path Sum',
+                'invert': 'Invert Binary Tree',
+                'lca': 'Lowest Common Ancestor',
+                'bst': 'Validate Binary Search Tree',
+                'bstops': 'BST Operations (Insert, Search, Delete)'
+            };
+            
+            const userPrompt = `Algorithm Name: ${modeNames[currentMode]}\n\nCode:\n${codeText}\n\nPlease explain this code step-by-step.`;
+            const sysPrompt = "You are a friendly DSA tutor. Explain the provided tree algorithm code in simple terms (preferably in Tanglish if you can, otherwise simple English). Break down the logic, and include Time and Space Complexity at the end. Use HTML tags (like <b>, <ul>, <li>, <br>) for formatting so it renders nicely in a web view. DO NOT use markdown formatting like ** or ```.";
+            
+            const aiResponse = await fetchGemini(userPrompt, sysPrompt);
+            content.innerHTML = aiResponse;
+        });
+
+        document.getElementById('close-ai-modal').addEventListener('click', () => {
+            document.getElementById('ai-modal').classList.add('hidden');
+        });
+
+        function enforceLayout() { width = container.clientWidth; height = container.clientHeight; }
+        window.addEventListener('resize', enforceLayout);
+
+        // --- 7. PANEL RESIZER LOGIC ---
+        const resizer = document.getElementById('panel-resizer');
+        const codePanel = document.getElementById('code-panel-wrapper');
+        const sidebar = document.getElementById('sidebar-container');
+        let isResizing = false;
+
+        resizer.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            document.body.style.cursor = 'row-resize';
+            document.body.style.userSelect = 'none'; // Prevent text highlighting while dragging
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            const sidebarRect = sidebar.getBoundingClientRect();
+            // Calculate percentage based on mouse position
+            let newHeightPct = ((e.clientY - sidebarRect.top) / sidebarRect.height) * 100;
+            // Constrain between 15% and 80% so panels don't disappear completely
+            newHeightPct = Math.max(15, Math.min(newHeightPct, 80)); 
+            codePanel.style.height = `${newHeightPct}%`;
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (isResizing) {
+                isResizing = false;
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            }
+        });
+        
+        // Init
+        enforceLayout();
+        initEngine();
+    </script>
+</body>
+</html>
